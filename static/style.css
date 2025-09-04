@@ -1,0 +1,5 @@
+body { background: #f7f9fb; }
+.card { border-radius: 16px; }
+.btn { border-radius: 12px; }
+.table td, .table th { vertical-align: middle; }
+.badge { border-radius: 10px; }

@@ -1,0 +1,179 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="row g-3 align-items-center mb-3">
+  <div class="col-auto">
+    <span class="badge rounded-pill text-bg-secondary">Total: {{ total }}</span>
+    <span class="badge rounded-pill text-bg-success">Done: {{ done }}</span>
+    <span class="badge rounded-pill text-bg-warning text-dark">Active: {{ active }}</span>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-4">
+    <div class="card shadow-sm">
+      <div class="card-body">
+        <h2 class="h5 mb-3">Add a task</h2>
+        <form method="POST">
+          {{ form.csrf_token }}
+          <div class="mb-3">
+            {{ form.title.label(class="form-label") }}
+            {{ form.title(class="form-control", placeholder="e.g., Buy groceries") }}
+          </div>
+          <div class="mb-3">
+            {{ form.description.label(class="form-label") }}
+            {{ form.description(class="form-control", rows=3, placeholder="Optional details...") }}
+          </div>
+          <div class="row">
+            <div class="col-md-6 mb-3">
+              {{ form.category.label(class="form-label") }}
+              {{ form.category(class="form-control", placeholder="General") }}
+            </div>
+            <div class="col-md-6 mb-3">
+              {{ form.priority.label(class="form-label") }}
+              {{ form.priority(class="form-select") }}
+            </div>
+          </div>
+          <div class="mb-3">
+            {{ form.due_date.label(class="form-label") }}
+            {{ form.due_date(class="form-control", placeholder="YYYY-MM-DD") }}
+          </div>
+          <div class="d-grid">
+            {{ form.submit(class="btn btn-primary") }}
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-8">
+    <div class="card shadow-sm">
+      <div class="card-body">
+        <form class="row g-2 mb-3" method="GET">
+          <div class="col-md-5">
+            <input type="text" name="q" value="{{ q }}" class="form-control" placeholder="Search title/desc/category">
+          </div>
+          <div class="col-md-3">
+            <select class="form-select" name="status">
+              <option value="all" {% if status=='all' %}selected{% endif %}>All</option>
+              <option value="active" {% if status=='active' %}selected{% endif %}>Active</option>
+              <option value="completed" {% if status=='completed' %}selected{% endif %}>Completed</option>
+            </select>
+          </div>
+          <div class="col-md-3">
+            <select class="form-select" name="sort">
+              <option value="created_desc" {% if sort=='created_desc' %}selected{% endif %}>Newest first</option>
+              <option value="due_asc" {% if sort=='due_asc' %}selected{% endif %}>Due date ↑</option>
+              <option value="priority_desc" {% if sort=='priority_desc' %}selected{% endif %}>Priority High → Low</option>
+            </select>
+          </div>
+          <div class="col-md-1 d-grid">
+            <button class="btn btn-secondary" type="submit">Go</button>
+          </div>
+        </form>
+
+        {% if todos %}
+          <div class="table-responsive">
+            <table class="table align-middle">
+              <thead>
+                <tr>
+                  <th style="width:40px;">Done</th>
+                  <th>Task</th>
+                  <th style="width:110px;">Due</th>
+                  <th style="width:110px;">Priority</th>
+                  <th style="width:120px;">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for t in todos %}
+                  <tr data-id="{{ t.id }}">
+                    <td>
+                      <input class="form-check-input js-toggle" type="checkbox" {% if t.is_done %}checked{% endif %}>
+                    </td>
+                    <td>
+                      <div class="{% if t.is_done %}text-decoration-line-through text-muted{% endif %}">
+                        <div class="fw-semibold">{{ t.title }}</div>
+                        {% if t.description %}<div class="small text-muted">{{ t.description }}</div>{% endif %}
+                        <div class="small"><span class="badge text-bg-light">{{ t.category }}</span></div>
+                      </div>
+                    </td>
+                    <td>
+                      {% if t.due_date %}
+                        <span class="badge {% if t.due_date and t.due_date < caller().now().date() and not t.is_done %}text-bg-danger{% else %}text-bg-light{% endif %}">
+                          {{ t.due_date.strftime('%Y-%m-%d') }}
+                        </span>
+                      {% else %}
+                        <span class="text-muted">—</span>
+                      {% endif %}
+                    </td>
+                    <td>
+                      {% set pclass = 'secondary' %}
+                      {% if t.priority == 'High' %}{% set pclass = 'danger' %}{% elif t.priority == 'Medium' %}{% set pclass = 'warning' %}{% endif %}
+                      <span class="badge text-bg-{{ pclass }}">{{ t.priority }}</span>
+                    </td>
+                    <td>
+                      <div class="btn-group btn-group-sm">
+                        <a class="btn btn-outline-primary" href="#" data-bs-toggle="modal" data-bs-target="#editModal{{ t.id }}">Edit</a>
+                        <button class="btn btn-outline-danger js-delete">Delete</button>
+                      </div>
+
+                      <!-- Edit Modal -->
+                      <div class="modal fade" id="editModal{{ t.id }}" tabindex="-1" aria-hidden="true">
+                        <div class="modal-dialog">
+                          <div class="modal-content">
+                            <div class="modal-header">
+                              <h5 class="modal-title">Edit Task</h5>
+                              <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                            </div>
+                            <div class="modal-body">
+                              <form class="js-edit-form">
+                                <div class="mb-3">
+                                  <label class="form-label">Title</label>
+                                  <input name="title" class="form-control" value="{{ t.title }}">
+                                </div>
+                                <div class="mb-3">
+                                  <label class="form-label">Description</label>
+                                  <textarea name="description" class="form-control" rows="3">{{ t.description or '' }}</textarea>
+                                </div>
+                                <div class="row">
+                                  <div class="col-md-6 mb-3">
+                                    <label class="form-label">Category</label>
+                                    <input name="category" class="form-control" value="{{ t.category }}">
+                                  </div>
+                                  <div class="col-md-6 mb-3">
+                                    <label class="form-label">Priority</label>
+                                    <select name="priority" class="form-select">
+                                      {% for opt in ['Low','Medium','High'] %}
+                                        <option value="{{ opt }}" {% if t.priority==opt %}selected{% endif %}>{{ opt }}</option>
+                                      {% endfor %}
+                                    </select>
+                                  </div>
+                                </div>
+                                <div class="mb-3">
+                                  <label class="form-label">Due Date</label>
+                                  <input name="due_date" type="date" class="form-control" value="{{ t.due_date.strftime('%Y-%m-%d') if t.due_date else '' }}">
+                                </div>
+                                <div class="d-grid">
+                                  <button class="btn btn-primary" type="submit">Save changes</button>
+                                </div>
+                              </form>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          <div class="text-center text-muted py-5">
+            <p class="lead">No tasks yet.</p>
+            <p>Add your first task using the form on the left.</p>
+          </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
